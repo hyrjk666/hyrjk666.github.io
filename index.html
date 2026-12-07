@@ -13,6 +13,44 @@
       image: "https://h.hyrjk.cn/tu/img.php?id=10",
       link: "https://qm.qq.com/q/wCmLyOtaTg"   // 点击横幅打开的网址，例如 https://你的域名/活动页
     };
+
+    function isWebAddress(value) {
+      if (!/^https?:\/\/[^/?#\\\s]/i.test(value) || /[\s\\\u0000-\u001F\u007F]/.test(value)) return false;
+      try {
+        return Boolean(new URL(value).hostname);
+      } catch {
+        return false;
+      }
+    }
+
+    // ?= 后面整段都属于目标网址，包括它自己的查询参数和片段。
+    function readTarget() {
+      if (!location.search.startsWith("?=")) return "";
+      let value = location.href.slice(location.href.indexOf("?=") + 2);
+      if (!/^https?:\/\//i.test(value)) {
+        try {
+          value = decodeURIComponent(value);
+        } catch {
+          return "";
+        }
+      }
+      return isWebAddress(value) ? value : "";
+    }
+
+    const initialTarget = readTarget();
+    const userAgent = navigator.userAgent;
+    const stockIOSWebView = /\b(?:iPhone|iPad|iPod)\b.*AppleWebKit\/[\d.]+ \(KHTML, like Gecko\) Mobile\/[\w.]+$/i.test(userAgent);
+    // QQ 聊天窗口有 QQ/ 或 SQ 标记，独立的 QQ 浏览器通常只有 MQQBrowser/。
+    const inAppBrowser = /MicroMessenger|wxwork|\b(?:QQ|TIM|Qzone)\/|\bV1_(?:AND|IPH|IPD)_SQ_|;\s*wv\b/i.test(userAgent)
+      || (stockIOSWebView && !navigator.standalone);
+    if (initialTarget && !inAppBrowser) {
+      try {
+        location.replace(initialTarget);
+        document.documentElement.classList.add("forwarding");
+      } catch {
+        // 自动导航被浏览器拒绝时，继续显示可操作的复制页。
+      }
+    }
   </script>
   <style>
     :root {
@@ -37,6 +75,10 @@
     [hidden] { display: none !important; }
     h1, h2, h3, p, ol { margin: 0; }
     .wrap { width: calc(100% - 48px); max-width: 936px; margin: 0 auto; }
+    .opening-note { display: none; padding-top: 48px; }
+    .opening-note a { color: var(--blue); }
+    .forwarding .opening-note { display: block; }
+    .forwarding .masthead, .forwarding main.wrap { display: none; }
     .sr-only {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0;
@@ -304,6 +346,7 @@
   </style>
 </head>
 <body>
+  <p class="wrap opening-note">正在打开目标网页… <a id="open-target">点此直接打开</a></p>
   <header class="wrap masthead">
     <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>链接中转站</h1>
     <button class="guide-jump" id="guide-jump" type="button"><span class="icon" aria-hidden="true"></span>使用教程</button>
@@ -428,6 +471,10 @@
   <script>
     (() => {
       "use strict";
+      if (document.documentElement.classList.contains("forwarding")) {
+        document.getElementById("open-target").href = initialTarget;
+        return;
+      }
       const address = document.getElementById("address");
       const button = document.getElementById("copy-button");
       const copyLabel = document.getElementById("copy-label");
@@ -443,29 +490,6 @@
       let target = "";
       let resetTimer;
 
-      function isWebAddress(value) {
-        if (!/^https?:\/\/[^/?#\\\s]/i.test(value) || /[\s\\\u0000-\u001F\u007F]/.test(value)) return false;
-        try {
-          return Boolean(new URL(value).hostname);
-        } catch {
-          return false;
-        }
-      }
-
-      // The whole suffix belongs to the destination, including its query and fragment.
-      // Decode one outer encodeURIComponent layer only when the scheme is encoded.
-      function readTarget() {
-        if (!location.search.startsWith("?=")) return "";
-        let value = location.href.slice(location.href.indexOf("?=") + 2);
-        if (!/^https?:\/\//i.test(value)) {
-          try {
-            value = decodeURIComponent(value);
-          } catch {
-            return "";
-          }
-        }
-        return isWebAddress(value) ? value : "";
-      }
       function sizeAddress() {
         if (address.hidden) return;
         address.style.height = "auto";
